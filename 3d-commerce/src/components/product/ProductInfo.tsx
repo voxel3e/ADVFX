@@ -7,7 +7,6 @@ import { WishlistButton } from "@/components/ui/WishlistButton";
 import type { StorefrontProduct } from "@/lib/catalog-api";
 
 import { describeForSize } from "@/lib/size-description";
-import { priceIncludingGst } from "@/lib/merchant-price";
 
 import { ProductActions } from "./ProductActions";
 import { useSelectedVariant } from "./SelectedVariantContext";
@@ -24,7 +23,6 @@ export function ProductInfo({
   const { selectedVariantId, selectedVariant, setSelectedVariantId } = useSelectedVariant();
   const [quantity, setQuantity] = useState(1);
   const selectedPrice = selectedVariant?.price ?? product.price;
-  const selectedOldPrice = selectedVariant?.oldPrice ?? product.oldPrice;
   return (
     <div
       className="
@@ -119,15 +117,14 @@ export function ProductInfo({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {selectedPrice > 0 ? "₹" + priceIncludingGst(selectedPrice, product.gstRateBps).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "Price on request"}
+          <div aria-live="polite" className="text-2xl font-bold tracking-tight text-foreground">
+            {selectedPrice > 0 ? (
+              <>
+                ₹{(selectedPrice * quantity).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                {quantity > 1 && <span className="ml-2 text-sm font-normal text-muted">for {quantity} items</span>}
+              </>
+            ) : "Price on request"}
           </div>
-
-          {selectedPrice > 0 && selectedOldPrice !== undefined && selectedOldPrice > selectedPrice ? (
-            <span className="text-sm text-muted line-through">
-              ₹{priceIncludingGst(selectedOldPrice, product.gstRateBps).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-            </span>
-          ) : null}
 
           {product.discount && (
             <Badge variant="primary" className="rounded-md px-2 py-1 font-semibold">
@@ -142,7 +139,7 @@ export function ProductInfo({
         />
       </div>
 
-      {selectedPrice > 0 && <p className="mt-1 text-xs text-muted">Includes applicable GST. Base price ₹{selectedPrice.toLocaleString("en-IN")}; delivery calculated at checkout.</p>}
+      {selectedPrice > 0 && <p className="mt-1 text-xs text-muted">GST and delivery charges are calculated at checkout.</p>}
 
       {/* ==================================================
           DESCRIPTION
