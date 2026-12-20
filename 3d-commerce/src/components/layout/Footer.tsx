@@ -27,6 +27,7 @@ const helpLinks = [
   { label: "Care Guide", href: "/care" },
   { label: "3D Printing Services", href: "/3d-printing-services" },
   { label: "3D Printing Guides", href: "/blog" },
+  { label: "What is a voxel?", href: "/blog/what-is-a-voxel" },
   { label: "Custom Orders", href: "/custom" },
   { label: "Contact", href: "/contact" },
 ];

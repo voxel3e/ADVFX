@@ -378,6 +378,14 @@ export class ProductsService {
     return new Set(bestsellerScores.map((item) => item.id));
   }
 
+  sitemapProducts() {
+    return this.prisma.product.findMany({
+      where: { status: 'ACTIVE' },
+      select: { slug: true, status: true, updatedAt: true },
+      orderBy: { slug: 'asc' },
+    });
+  }
+
   searchIndex() {
     return this.prisma.product.findMany({
       where: { status: 'ACTIVE' },

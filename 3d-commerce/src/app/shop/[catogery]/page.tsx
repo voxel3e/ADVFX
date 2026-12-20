@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ShopListing } from "@/components/shop/ShopListing";
 import { Navbar } from "@/components/layout/SiteNavbar";
-import { fetchShopCategories } from "@/lib/category-api";
+import { requireShopCategories } from "@/lib/category-api";
 import { shopListingMetadata } from "@/lib/seo-shop";
 import { categorySeo } from "@/lib/category-seo";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -20,7 +20,7 @@ export default async function ShopCategoryPage({
 }) {
   const { catogery } = await params;
   const query = await searchParams;
-  const categories = await fetchShopCategories();
+  const categories = await requireShopCategories();
   const category = categories.find((item) => item.slug.toLowerCase() === catogery.toLowerCase());
   if (!category || category.isActive === false) notFound();
 
@@ -49,7 +49,7 @@ export async function generateMetadata({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { catogery } = await params;
-  const category = (await fetchShopCategories()).find((item) => item.slug.toLowerCase() === catogery.toLowerCase());
+  const category = (await requireShopCategories()).find((item) => item.slug.toLowerCase() === catogery.toLowerCase());
   if (!category || category.isActive === false) return { title: "Category Not Found", robots: NO_INDEX };
 
   const seo = categorySeo(category);

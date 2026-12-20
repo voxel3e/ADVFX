@@ -36,6 +36,7 @@ export class ProductsController {
 
   @Get()
   findAll(@Query('view') view?: string) {
+    if (view === 'sitemap') return this.productsService.sitemapProducts();
     if (view === 'home') return this.productsService.homeCatalog();
     if (view === 'search') return this.productsService.searchIndex();
     return this.productsService.findAll();
