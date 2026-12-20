@@ -38,3 +38,26 @@ test("storefront pages remain crawlable while API asset crawling is discouraged"
   assert.ok(api.includes("@Get('robots.txt')"));
   assert.ok(api.includes("User-agent: *\\nDisallow: /\\n"));
 });
+
+test("product schema follows the visible starting price while the feed retains GST", async () => {
+  const { registerHooks } = await import("node:module");
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      if (!specifier.startsWith("@/lib/")) return next(specifier, context);
+      return next(new URL("../src/" + specifier.slice(2) + ".ts", import.meta.url).href, context);
+    },
+  });
+  const { buildProductJsonLd } = await import("../src/lib/seo-product.ts");
+  const { getStorefrontOffer } = await import("../src/lib/merchant-offer.ts");
+  hooks.deregister();
+  const product = {
+    slug: "figure", prices: [], media: [], category: { gstRateBps: 1800 },
+    variants: [200000, 100000].map((amountMinor, id) => ({
+      id, isActive: true, price: { isActive: true, currency: "INR", amountMinor },
+    })),
+  };
+  const options = { url: "https://voxel3d.org/product/figure", rating: 0, reviewCount: 0 };
+  assert.equal(buildProductJsonLd(product, options).offers.price, "1000.00");
+  assert.equal(getStorefrontOffer(product).price, 1180);
+  assert.equal(buildProductJsonLd({ ...product, variants: [] }, options).offers, undefined);
+});

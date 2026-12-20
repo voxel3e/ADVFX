@@ -39,7 +39,7 @@ export function buildProductJsonLd(
         "@type": "Offer",
         url: opts.url,
         priceCurrency: offer.currency,
-        price: offer.price.toFixed(2),
+        price: offer.priceExcludingGst.toFixed(2),
         availability: offer.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
         itemCondition: "https://schema.org/NewCondition",
       },
