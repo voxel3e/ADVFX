@@ -14,5 +14,5 @@ export function getStorefrontOffer(product: CatalogProduct) {
   if (!variant && !(product.prices ?? []).some(p => p.isActive && p.currency === currency &&
       (!p.startsAt || Date.parse(p.startsAt) <= now) && (!p.endsAt || Date.parse(p.endsAt) > now))) return null;
   if (!Number.isFinite(price) || price <= 0 || currency !== "INR") return null;
-  return { price: priceIncludingGst(price, mapped.gstRateBps), currency, available: mapped.ordersEnabled, variant };
+  return { priceExcludingGst: price, price: priceIncludingGst(price, mapped.gstRateBps), currency, available: mapped.ordersEnabled, variant };
 }

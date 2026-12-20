@@ -270,18 +270,6 @@ export function ProductActions({ product, selectedVariantId, quantity, onVariant
             </div>
           </div>
 
-          <div className="mt-4 flex items-baseline gap-2 sm:mt-5 sm:gap-3">
-            <p className="rounded-full bg-foreground/10 px-4 py-1.5 text-xl font-bold tracking-tight text-foreground">
-              ₹{(displayPrice * quantity).toLocaleString("en-IN")}
-            </p>
-            <span className="text-[9px] uppercase tracking-[0.14em] text-muted">Size × quantity</span>
-            {selectedVariant?.oldPrice !== undefined ? (
-              <span className="text-sm text-muted line-through">
-                ₹{selectedVariant.oldPrice.toLocaleString("en-IN")}
-              </span>
-            ) : null}
-          </div>
-
           {(error || cartError) ? (
             <p role="alert" className="mt-3 text-xs text-red-400">
               {error ?? cartError}
