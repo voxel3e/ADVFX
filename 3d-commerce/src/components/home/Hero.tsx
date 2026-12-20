@@ -281,7 +281,7 @@ export function Hero() {
     [activeIndex, manual, preloadModel, scheduleNextProduct],
   );
 
-  if (isLoading) {
+  if (isLoading || hasError || !heroProducts.length) {
     return (
       <section className="relative isolate min-h-[720px] overflow-hidden">
         <Container className="relative flex min-h-[720px] items-center justify-center">
@@ -296,38 +296,6 @@ export function Hero() {
               {HOME_OPENING_ANSWER}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3 lg:justify-start"><Button href="/shop">Shop models</Button><Button href="/custom" variant="outline">Build a custom model</Button></div>
-            <p role="status" aria-live="polite" className="mt-5 text-[10px] uppercase tracking-[0.18em] text-muted">
-              Loading featured models…
-            </p>
-          </div>
-        </Container>
-      </section>
-    );
-  }
-
-  if (hasError || !heroProducts.length) {
-    const message = hasError
-      ? "We couldn't load featured products right now."
-      : "No featured hero products have been published yet.";
-
-    return (
-      <section className="relative isolate min-h-[720px] overflow-hidden">
-        <Container className="relative flex min-h-[720px] items-center justify-center">
-          <div className="max-w-md text-center">
-            <p className="text-xs font-medium uppercase tracking-[0.24em] text-primary">
-              Premium 3D Collection
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              {HOME_H1}
-            </h1>
-            <p className="mt-4 text-sm leading-6 text-muted">{message}</p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3"><Button href="/shop">Shop models</Button><Button href="/custom" variant="outline">Custom models</Button></div>
-            {hasError && (
-              <p className="mt-2 text-xs text-muted">
-                The storefront will use featured catalog products as soon as
-                the catalog service is available.
-              </p>
-            )}
           </div>
         </Container>
       </section>

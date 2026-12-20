@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 
 import { ProductDetail } from "@/components/product/ProductDetail";
 import { Navbar } from "@/components/layout/SiteNavbar";
+import { lookupProduct } from "@/lib/product-lookup";
 import { getBackendApiUrl } from "@/lib/backend-api";
 import { mapCatalogProduct, mapCatalogProducts, type CatalogProduct } from "@/lib/catalog-api";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -57,21 +58,7 @@ async function fetchRelatedProducts(product: CatalogProduct): Promise<CatalogPro
   }
 }
 
-const fetchProduct = cache(async (idOrSlug: string): Promise<CatalogProduct | null> => {
-  const encoded = encodeURIComponent(idOrSlug);
-  try {
-    const response = await fetch(getBackendApiUrl("products/slug/" + encoded), { cache: "no-store" });
-    if (response.ok) return (await response.json()) as CatalogProduct;
-  } catch {}
-
-  try {
-    const response = await fetch(getBackendApiUrl("products/" + encoded), { cache: "no-store" });
-    if (!response.ok) return null;
-    return (await response.json()) as CatalogProduct;
-  } catch {
-    return null;
-  }
-});
+const fetchProduct = cache(lookupProduct);
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { id } = await params;

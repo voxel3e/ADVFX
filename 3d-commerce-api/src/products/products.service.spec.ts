@@ -23,6 +23,16 @@ describe('ProductsService', () => {
     service = new ProductsService(prisma, storage);
   });
 
+  it('returns all active sitemap slugs without loading product media', async () => {
+    prisma.product.findMany.mockResolvedValue([]);
+    await service.sitemapProducts();
+    expect(prisma.product.findMany).toHaveBeenCalledWith({
+      where: { status: 'ACTIVE' },
+      select: { slug: true, status: true, updatedAt: true },
+      orderBy: { slug: 'asc' },
+    });
+  });
+
   it('starts page one before the count completes and skips the ID query', async () => {
     let finish!: (total: number) => void;
     prisma.product.count.mockReturnValue(new Promise<number>(resolve => { finish = resolve; }));

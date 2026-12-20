@@ -119,7 +119,7 @@ const organizationJsonLd = {
       "@id": absoluteUrl("/#website"),
       url: SITE_URL,
       name: SITE_NAME,
-      alternateName: "Voxel3D",
+      alternateName: ["Voxel 3D", "voxel3d.org"],
       inLanguage: "en-IN",
       publisher: { "@id": absoluteUrl("/#organization") },
       potentialAction: {

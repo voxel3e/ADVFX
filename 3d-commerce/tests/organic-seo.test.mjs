@@ -12,7 +12,7 @@ test("guides have unique indexable slugs and useful sections", () => {
   }
 });
 test("guides are discoverable through sitemap and footer", async () => {
-  const sitemap = await readFile(new URL("../src/app/sitemap.ts", import.meta.url), "utf8");
+  const sitemap = await readFile(new URL("../src/app/sitemap.xml/route.ts", import.meta.url), "utf8");
   const footer = await readFile(new URL("../src/components/layout/Footer.tsx", import.meta.url), "utf8");
   assert.match(sitemap, /guides\.map/);
   assert.ok(footer.includes('href: "/blog"'));

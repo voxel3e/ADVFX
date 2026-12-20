@@ -1,4 +1,4 @@
-import { getBackendApiUrl } from "@/lib/backend-api";
+import { backendFetch, getBackendApiUrl } from "@/lib/backend-api";
 import { resolveMediaUrl } from "@/lib/media-url";
 
 export interface ShopCategory {
@@ -69,17 +69,16 @@ function normalizeShopCategories(data: unknown): ShopCategory[] {
   return flattened;
 }
 
+export async function requireShopCategories(): Promise<ShopCategory[]> {
+  const response = await backendFetch(getBackendApiUrl("categories?includeInactive=false"), {
+    cache: "no-store", timeoutMs: 5000,
+  });
+  if (!response.ok) throw new Error(`Category lookup failed (${response.status})`);
+  const categories = normalizeShopCategories(await response.json());
+  if (!categories.length) throw new Error("No categories returned");
+  return categories;
+}
+
 export async function fetchShopCategories(): Promise<ShopCategory[]> {
-  try {
-    const response = await fetch(
-      getBackendApiUrl("categories?includeInactive=false"),
-      { cache: "no-store" },
-    );
-
-    if (!response.ok) return [];
-
-    return normalizeShopCategories(await response.json());
-  } catch {
-    return [];
-  }
+  return requireShopCategories().catch(() => []);
 }
