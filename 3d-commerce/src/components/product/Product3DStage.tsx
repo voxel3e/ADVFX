@@ -5,6 +5,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { AdaptiveDpr, Environment, Lightformer, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "@/components/3d/ModelErrorBoundary";
+import { prepareSculpt } from "@/lib/sculpt-preview";
 import { useModelUrl } from "@/lib/useModelUrl";
 import { useSmoothProgress } from "@/lib/useSmoothProgress";
 import "@/lib/gltf-decoders";
@@ -15,11 +16,17 @@ interface Product3DStageProps {
   theme?: "light" | "dark";
 }
 
-type ModelTone = "dark" | "light" | "mid";
+type ModelTone = "dark" | "light" | "mid" | "sculpt";
 
 // Linear-space luminance thresholds (roughly sRGB 0.22 and 0.80).
 const DARK_LUMINANCE = 0.04;
 const LIGHT_LUMINANCE = 0.6;
+
+function lowMemoryDevice() {
+  if (typeof navigator === "undefined") return false;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return memory !== undefined && memory <= 4;
+}
 
 function materialsOf(mesh: THREE.Mesh): THREE.Material[] {
   return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -53,7 +60,7 @@ function prepareModelMaterials(model: THREE.Object3D): ModelTone {
   });
 
   // Textured materials keep their own look; only judge flat-colored ones.
-  const flat = standard.filter((material) => !material.map);
+  const flat = standard.filter((material) => !material.map && !material.vertexColors);
   if (!flat.length) return "mid";
 
   const luminance =
@@ -98,25 +105,27 @@ function LoadedProductModel({
   // URL, so a viewer that changes the root transform can affect other viewers
   // using the same model. Clone it, center its bounds, and normalize its size
   // to the product viewer's camera instead.
-  const { normalizedScene, tone } = useMemo(() => {
+  const { normalizedScene, tone, sculpt } = useMemo(() => {
     const model = scene.clone(true);
-    const modelTone = prepareModelMaterials(model);
+    const baseTone = prepareModelMaterials(model);
+    const sculpt = prepareSculpt(model, lowMemoryDevice());
+    const modelTone: ModelTone = sculpt.useStudio ? "sculpt" : baseTone;
     const bounds = new THREE.Box3().setFromObject(model);
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
     const maxDimension = Math.max(size.x, size.y, size.z);
 
     if (!Number.isFinite(maxDimension) || maxDimension <= 0) {
-      return { normalizedScene: model as THREE.Object3D, tone: modelTone };
+      return { normalizedScene: model as THREE.Object3D, tone: modelTone, sculpt };
     }
 
     model.position.sub(center);
 
     const wrapper = new THREE.Group();
     wrapper.add(model);
-    wrapper.scale.setScalar(2.4 / maxDimension);
+    wrapper.scale.setScalar((sculpt.useStudio ? 2.22 : 2.4) / maxDimension);
 
-    return { normalizedScene: wrapper as THREE.Object3D, tone: modelTone };
+    return { normalizedScene: wrapper as THREE.Object3D, tone: modelTone, sculpt };
   }, [scene]);
 
   useEffect(() => {
@@ -125,12 +134,28 @@ function LoadedProductModel({
   }, [tone, onReady, onTone]);
 
   useEffect(() => () => {
+    sculpt.dispose();
     normalizedScene.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (mesh.isMesh && mesh.material) for (const material of materialsOf(mesh)) material.dispose();
     });
-  }, [normalizedScene]);
-  return <primitive object={normalizedScene} dispose={null} />;
+  }, [normalizedScene, sculpt]);
+  return (
+    <>
+      <primitive object={normalizedScene} dispose={null} />
+      {sculpt.useStudio && (
+        // OrbitControls moves the camera, not the mesh. Bake the key shadow
+        // once per loaded model, including when switching to the HD version.
+        <directionalLight position={[-4, 6, 5]} intensity={2.35} castShadow
+          shadow-autoUpdate={false} shadow-needsUpdate={true}
+          shadow-mapSize-width={lowMemoryDevice() ? 512 : 1024} shadow-mapSize-height={lowMemoryDevice() ? 512 : 1024}
+          shadow-normalBias={0.003} shadow-bias={-0.00015}
+          shadow-radius={2} shadow-intensity={0.72}>
+          <orthographicCamera attach="shadow-camera" args={[-2, 2, 2, -2, 5, 12]} />
+        </directionalLight>
+      )}
+    </>
+  );
 }
 
 function ProductModel({ blobUrl, onTone, onReady }: { blobUrl: string | null; onTone: (tone: ModelTone) => void; onReady: () => void }) {
@@ -155,9 +180,9 @@ function ModelLoadingFallback() {
  * reflect (that is what defines the shape of a black model), and nothing is
  * downloaded, unlike an HDR preset.
  */
-function StudioEnvironment() {
+function StudioEnvironment({ sculpt }: { sculpt: boolean }) {
   return (
-    <Environment resolution={256} frames={1}>
+    <Environment resolution={256} frames={1} environmentIntensity={sculpt ? 0.18 : 1}>
       <color attach="background" args={["#14121c"]} />
       <Lightformer form="rect" intensity={3.2} position={[0, 5, 3]} scale={[9, 4, 1]} target={[0, 0, 0]} />
       <Lightformer form="rect" intensity={2} position={[-5, 1.5, 2]} rotation-y={Math.PI / 2.4} scale={[6, 4, 1]} />
@@ -180,6 +205,14 @@ function ExposureControl({ exposure }: { exposure: number }) {
 }
 
 function stageBackground(isDark: boolean, tone: ModelTone) {
+  if (tone === "sculpt") {
+    return {
+      className: isDark ? "bg-[#16171b]" : "bg-[#989dab]",
+      image: isDark
+        ? "radial-gradient(ellipse at 50% 44%, #46494f, #18191e 82%)"
+        : "radial-gradient(ellipse at 50% 44%, #c1c5ce, #8a909e 85%)",
+    };
+  }
   if (isDark) {
     // Black models vanish on a near-black stage, so lift it to a visible slate-violet.
     if (tone === "dark") {
@@ -300,8 +333,9 @@ export default function Product3DStage({
         // Keep mobile rendering crisp on high-density screens; AdaptiveDpr can lower it if needed.
         dpr={[1, 1.5]}
         frameloop="demand"
+        shadows="percentage"
         gl={{
-          antialias: false,
+          antialias: !lowMemoryDevice(),
           powerPreference: "low-power",
           alpha: true,
           preserveDrawingBuffer: false,
@@ -311,15 +345,25 @@ export default function Product3DStage({
         <AdaptiveDpr pixelated={false} />
         <WebGLContextMonitor
           onLost={() => setContextLost(true)}
-          onRestored={() => setContextLost(false)}
+          onRestored={() => { setContextLost(false); setDecodeAttempt(n => n + 1); }}
         />
 
-        <ExposureControl exposure={tone === "light" ? 0.85 : tone === "dark" ? 1.15 : 1} />
-        <ambientLight intensity={tone === "light" ? 0.5 : 0.7} />
-        <directionalLight position={[4, 6, 5]} intensity={tone === "light" ? 1.2 : 1.8} />
-        <directionalLight position={[-4, 2, -3]} intensity={tone === "dark" ? 1.4 : 0.8} />
-        <directionalLight position={[0, 3, -6]} intensity={tone === "dark" ? 1.6 : 0.5} />
-        <StudioEnvironment />
+        {tone === "sculpt" ? (
+          <>
+            <ExposureControl exposure={0.86} />
+            <hemisphereLight args={["#ffffff", "#9298a4", 0.46]} />
+            <directionalLight position={[4, 3, -5]} intensity={1.12} />
+          </>
+        ) : (
+          <>
+            <ExposureControl exposure={tone === "light" ? 0.85 : tone === "dark" ? 1.15 : 1} />
+            <ambientLight intensity={tone === "light" ? 0.5 : 0.7} />
+            <directionalLight position={[4, 6, 5]} intensity={tone === "light" ? 1.2 : 1.8} />
+            <directionalLight position={[-4, 2, -3]} intensity={tone === "dark" ? 1.4 : 0.8} />
+            <directionalLight position={[0, 3, -6]} intensity={tone === "dark" ? 1.6 : 0.5} />
+          </>
+        )}
+        <StudioEnvironment sculpt={tone === "sculpt"} />
 
         <ModelErrorBoundary
           key={(displayedBlob ?? "empty") + ":" + decodeAttempt}
