@@ -13,7 +13,7 @@ export function isSculptMaterial(material: THREE.Material) {
   return low >= 0.55 && Math.max(r, g, b) - low < 0.06;
 }
 
-export function prepareSculpt(model: THREE.Object3D, lowMemory = false) {
+export function prepareSculpt(model: THREE.Object3D, lowMemory = false, shadows = true) {
   // Use a separate geometry wrapper per source, sharing the immutable position
   // and index buffers. Never write normals into the scene cached by useGLTF.
   const generated = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
@@ -29,7 +29,7 @@ export function prepareSculpt(model: THREE.Object3D, lowMemory = false) {
 
   if (useStudio) for (const mesh of meshes) {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = mesh.receiveShadow = shadows;
 
     const source = mesh.geometry;
     const position = source.getAttribute("position");
@@ -60,5 +60,41 @@ export function prepareSculpt(model: THREE.Object3D, lowMemory = false) {
   return {
     useStudio,
     dispose: () => { for (const geometry of generated.values()) geometry.dispose(); },
+  };
+}
+
+// The hero rotates continuously. Keep the geometry shared where possible and
+// use directional lighting without rendering a shadow map on every frame.
+export function prepareHeroModel(model: THREE.Object3D, lowMemory = false) {
+  const materials: THREE.Material[] = [];
+  function copy(source: THREE.Material) {
+    const material = source.clone();
+    materials.push(material);
+    return material;
+  }
+  model.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.frustumCulled = true;
+    object.material = Array.isArray(object.material)
+      ? object.material.map(copy) : copy(object.material);
+  });
+
+  // Detect clay before enabling the slide's transparency.
+  const sculpt = prepareSculpt(model, lowMemory, false);
+  for (const material of materials) {
+    if (sculpt.useStudio) {
+      const clay = material as THREE.MeshStandardMaterial;
+      clay.color.multiplyScalar(0.74);
+      clay.roughness = Math.max(0.68, clay.roughness);
+    }
+    material.transparent = true;
+  }
+  return {
+    materials,
+    useStudio: sculpt.useStudio,
+    dispose() {
+      sculpt.dispose();
+      for (const material of materials) material.dispose();
+    },
   };
 }

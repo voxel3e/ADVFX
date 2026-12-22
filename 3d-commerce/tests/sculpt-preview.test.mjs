@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { prepareSculpt } from "../src/lib/sculpt-preview.ts";
+import { prepareHeroModel, prepareSculpt } from "../src/lib/sculpt-preview.ts";
 
 function clay(geometry) {
   const color = new THREE.Color(0.8, 0.8, 0.8);
@@ -53,5 +53,37 @@ test("textured, painted, metal and mixed scenes keep their original shading", ()
     const scene = new THREE.Group().add(plain, other);
     assert.equal(prepareSculpt(scene).useStudio, false);
     assert.equal(plain.castShadow || other.castShadow, false);
+  }
+});
+
+test("hero detects clay before fading and isolates slide materials from the cache", () => {
+  const source = clay(new THREE.BoxGeometry());
+  source.material = [source.material, source.material.clone()];
+  const slide = source.clone();
+  const hero = prepareHeroModel(slide);
+  assert.equal(hero.useStudio, true);
+  assert.equal(slide.castShadow || slide.receiveShadow, false);
+  let released = 0;
+  for (const material of hero.materials) {
+    assert.ok(material.transparent);
+    assert.ok(material.color.r < 0.8);
+    material.addEventListener("dispose", () => released++);
+  }
+  hero.dispose();
+  assert.equal(released, 2);
+  for (const material of source.material) {
+    assert.equal(material.transparent, false);
+    assert.equal(material.color.r, 0.8);
+  }
+});
+
+test("hero keeps textured and translucent slides out of the clay lighting mode", () => {
+  for (const options of [{ map: new THREE.Texture() }, { transparent: true }]) {
+    const source = new THREE.MeshStandardMaterial(options);
+    const hero = prepareHeroModel(new THREE.Mesh(new THREE.BoxGeometry(), source));
+    assert.equal(hero.useStudio, false);
+    assert.ok(hero.materials[0].color.equals(source.color));
+    assert.equal(hero.materials[0].map, source.map);
+    hero.dispose();
   }
 });

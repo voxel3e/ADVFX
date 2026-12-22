@@ -15,9 +15,15 @@ import * as THREE from "three";
 
 import { HERO_MODEL_ROTATION_MS } from "@/config/hero-motion";
 import type { HeroProduct } from "@/config/hero-products";
+import { prepareHeroModel } from "@/lib/sculpt-preview";
 import { useModelUrl } from "@/lib/useModelUrl";
 import "@/lib/gltf-decoders";
 
+
+function lowMemoryDevice() {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return memory !== undefined && memory <= 4;
+}
 
 const ENTER_DURATION = 0.85;
 const EXIT_DURATION = 0.7;
@@ -48,7 +54,7 @@ interface HeroModelProps {
   mode: ModelMode;
   interactionRef: React.MutableRefObject<InteractionState>;
   isInteractionPaused?: boolean;
-  onLoaded?: () => void;
+  onLoaded?: (studio: boolean) => void;
 }
 
 function LoadedHeroModel({
@@ -77,33 +83,10 @@ function LoadedHeroModel({
     pivot.add(model);
     pivot.scale.setScalar(MODEL_SIZE / maxDimension);
 
-    const materials: THREE.Material[] = [];
-
-    model.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-
-      object.castShadow = false;
-      object.receiveShadow = false;
-      object.frustumCulled = true;
-
-      if (Array.isArray(object.material)) {
-        object.material = object.material.map((material) => {
-          const cloned = material.clone();
-          cloned.transparent = true;
-          materials.push(cloned);
-          return cloned;
-        });
-        return;
-      }
-
-      const cloned = object.material.clone();
-      cloned.transparent = true;
-      object.material = cloned;
-      materials.push(cloned);
-    });
-
-    return { model: pivot, materials };
+    return { model: pivot, ...prepareHeroModel(model, lowMemoryDevice()) };
   }, [scene]);
+
+  useEffect(() => () => preparedModel.dispose(), [preparedModel]);
 
   useEffect(() => {
     elapsedRef.current = 0;
@@ -131,7 +114,7 @@ function LoadedHeroModel({
 
     if (mode === "enter") {
       const frame = window.requestAnimationFrame(() => {
-        onLoaded?.();
+        onLoaded?.(preparedModel.useStudio);
       });
 
       return () => window.cancelAnimationFrame(frame);
@@ -242,6 +225,35 @@ function HeroModel({
   );
 }
 
+function HeroLights({ studio }: { studio: boolean }) {
+  const fill = useRef<THREE.AmbientLight>(null);
+  const key = useRef<THREE.DirectionalLight>(null);
+  const rim = useRef<THREE.DirectionalLight>(null);
+  const accent = useRef<THREE.PointLight>(null);
+  const blend = useRef(0);
+
+  // Both slides share one canvas, so ease the lighting through the crossfade.
+  useFrame(({ gl, scene }, delta) => {
+    const t = THREE.MathUtils.damp(blend.current, studio ? 1 : 0, 8, delta);
+    blend.current = t;
+    gl.toneMappingExposure = THREE.MathUtils.lerp(1.05, 0.86, t);
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.45, 0.18, t);
+    if (fill.current) fill.current.intensity = THREE.MathUtils.lerp(1.75, 0.35, t);
+    if (key.current) key.current.intensity = THREE.MathUtils.lerp(2.1, 2.5, t);
+    if (rim.current) rim.current.intensity = THREE.MathUtils.lerp(0.55, 1.15, t);
+    if (accent.current) accent.current.intensity = 0.8 * (1 - t);
+  });
+
+  return (
+    <>
+      <ambientLight ref={fill} intensity={1.75} />
+      <directionalLight ref={key} position={[5, 7, 5]} intensity={2.1} />
+      <directionalLight ref={rim} position={[-3, 2, -2]} intensity={0.55} />
+      <pointLight ref={accent} position={[-2, 1, 3]} intensity={0.8} distance={8} color="#8b5cf6" />
+    </>
+  );
+}
+
 function LoadingState() {
   return (
     <div
@@ -332,7 +344,11 @@ export function ProductViewer({
     return () => window.clearTimeout(timeout);
   }, [activeIndex, setInteraction]);
 
-  const handleLoaded = useMemo(() => () => setIsLoading(false), []);
+  const [studio, setStudio] = useState(false);
+  const handleLoaded = useCallback((useStudio: boolean) => {
+    setStudio(useStudio);
+    setIsLoading(false);
+  }, []);
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -434,7 +450,7 @@ export function ProductViewer({
         dpr={[1, 1.5]}
         gl={{
           alpha: true,
-          antialias: false,
+          antialias: !lowMemoryDevice(),
           powerPreference: "high-performance",
         }}
         onCreated={({ gl }) => {
@@ -444,15 +460,7 @@ export function ProductViewer({
         }}
       >
         <AdaptiveDpr pixelated={false} />
-        <ambientLight intensity={1.75} />
-        <directionalLight position={[5, 7, 5]} intensity={2.1} />
-        <directionalLight position={[-3, 2, -2]} intensity={0.55} />
-        <pointLight
-          position={[-2, 1, 3]}
-          intensity={0.8}
-          distance={8}
-          color="#8b5cf6"
-        />
+        <HeroLights studio={studio} />
 
         {/* Build the reflection environment locally; preset="studio" fetches an external HDR
             that production CSP intentionally blocks. Keep resolution modest for mobile. */}
