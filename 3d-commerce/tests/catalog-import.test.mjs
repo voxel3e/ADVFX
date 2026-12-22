@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { importTemplate, reviewCsv } from "../src/lib/catalog-import.ts";
+import { decodeCatalogFile, importTemplate, reviewCsv } from "../src/lib/catalog-import.ts";
 
 const existing = new Map([["hero", "ACTIVE"], ["old", "ARCHIVED"]]);
 test("import preview handles Excel quoting and separate size prices", () => {
@@ -26,4 +26,21 @@ test("bad headers, malformed rows and duplicate slugs stop confirmation", () => 
   for (const csv of ['name\na','name,slug\n"A,b','name,slug\na,b\nc,B','name,slug,status\na,b,live','name,slug,price\na,b,-1','name,slug\na,b,c','name,slug,Slug\na,b,b']) {
     assert.ok(reviewCsv(csv, existing, false).errors.length, csv);
   }
+});
+
+test("Excel tab-separated rows are submitted as quoted CSV with accented text", () => {
+  const bytes = Buffer.from('Name\tSlug\tDescription\tCategory\r\nDeer\tdeer\t"White, gold ""décor"""\tNew Year Special', 'latin1');
+  const preview = reviewCsv(decodeCatalogFile(Uint8Array.from(bytes).buffer), existing, false);
+  assert.deepEqual(preview.errors, []);
+  assert.equal(preview.normalizedCsv, '"Name","Slug","Description","Category"\r\n"Deer","deer","White, gold ""décor""","New Year Special"');
+  assert.deepEqual(reviewCsv(preview.normalizedCsv, existing, false), preview);
+});
+
+test("semicolon imports preserve multiline fields and standard CSV passes through", () => {
+  const csv = 'name;slug;description\nHero;hero;"A, B; C\nLine two"';
+  const preview = reviewCsv(csv, existing, false);
+  assert.equal(preview.updates, 1);
+  assert.equal(preview.normalizedCsv, '"name","slug","description"\r\n"Hero","hero","A, B; C\nLine two"');
+  const standard = 'name,slug,description\nHero,hero,"A; B\tC"';
+  assert.equal(reviewCsv(standard, existing, false).normalizedCsv, standard);
 });

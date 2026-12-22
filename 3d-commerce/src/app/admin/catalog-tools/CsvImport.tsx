@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { IconDownload, IconFileSpreadsheet, IconUpload, IconX } from "@tabler/icons-react";
-import { importTemplate, reviewCsv } from "@/lib/catalog-import";
+import { decodeCatalogFile, importTemplate, reviewCsv } from "@/lib/catalog-import";
 import { AdminButton, AdminCard, AdminTable, AdminTableHeader } from "@/components/admin/AdminKit";
 import { downloadCsv, type ImportResult } from "./helpers";
 
@@ -41,10 +41,10 @@ export function CsvImport({ existing, disabled, onSuccess, busy, setBusy }: {
   async function read(file?: File) {
     if (!file || busy) return;
     change("");
-    if (!/\.csv$/i.test(file.name)) return setError("Choose a .csv file. In Excel, save as CSV UTF-8 first.");
+    if (!/\.(csv|tsv)$/i.test(file.name)) return setError("Choose a .csv or .tsv file. In Excel, save as CSV UTF-8 first.");
     setBusy(true);
     try {
-      const csv = await file.text();
+      const csv = decodeCatalogFile(await file.arrayBuffer());
       if (!csv.trim()) setError("The file is empty.");
       else change(csv, file.name);
     } catch { setError("Could not read this file. Please try again."); }
@@ -58,7 +58,7 @@ export function CsvImport({ existing, disabled, onSuccess, busy, setBusy }: {
     try {
       const response = await fetch("/api/admin/products/import-csv", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ csv: text, restoreArchived: restore }),
+        body: JSON.stringify({ csv: preview.normalizedCsv, restoreArchived: restore }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || result.error || "Import failed.");
@@ -81,13 +81,13 @@ export function CsvImport({ existing, disabled, onSuccess, busy, setBusy }: {
         </div>
         <div className="grid gap-5 desk:grid-cols-[1.6fr_1fr]">
           <div className="min-w-0 space-y-3">
-            <input hidden ref={input} type="file" accept=".csv,text/csv" onChange={e => { void read(e.target.files?.[0]); e.target.value = ""; }} />
+            <input hidden ref={input} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={e => { void read(e.target.files?.[0]); e.target.value = ""; }} />
             <button type="button" onClick={() => input.current?.click()}
               onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
               onDrop={e => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files[0]); }}
               className={"flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/40 p-5 text-center hover:bg-primary/10 " + (drag ? "bg-primary/15" : "bg-primary/5")}>
               <IconFileSpreadsheet size={32} className="text-primary"/>
-              <span className="max-w-full break-all font-semibold">{filename || "Drop a CSV here"}</span>
+              <span className="max-w-full break-all font-semibold">{filename || "Drop a CSV or TSV here"}</span>
               <span className="text-sm text-primary underline underline-offset-4">{filename ? "Choose another file" : "Browse files"}</span>
             </button>
             <details>
@@ -109,6 +109,7 @@ export function CsvImport({ existing, disabled, onSuccess, busy, setBusy }: {
             </div>
             <AdminButton onClick={() => change("")}><IconX size={15}/> Clear</AdminButton>
           </div>
+          {preview.normalizedCsv !== text && <p className="text-sm text-muted">Converted spreadsheet columns to comma-separated CSV for import.</p>}
           <Messages title="Fix before importing" items={preview.errors}/>
           <Messages title="Review changes" items={preview.warnings}/>
           {!!preview.rows.length && <div className="max-h-72 overflow-auto">
