@@ -230,6 +230,7 @@ export class ProductsController {
     return this.productsService.addMedia(id, dto);
   }
 
+  @UseGuards(AuthGuard, AdminGuard)
   @Get(':id/media/:mediaId/file')
   async getMediaFile(
     @Param('id') id: string,
