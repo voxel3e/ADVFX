@@ -576,6 +576,14 @@ export function CustomForm({
               <ContactField name="postalCode" label="PIN code" value={contact.postalCode} onChange={(value) => updateContact("postalCode", value)} error={contactErrors.postalCode} autoComplete="postal-code" inputMode="numeric" maxLength={6} required />
             </div>
           </section>
+
+          <button
+            type="submit"
+            disabled={!priceReady}
+            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {!customSizeValid ? "Choose a size" : pricingLoading ? "Calculating price…" : hasReference ? "Submit request" : "Add a photo to continue"}
+          </button>
         </div>
 
         <aside className="surface h-fit rounded-[24px] bg-surface/80 p-5">

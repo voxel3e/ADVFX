@@ -58,7 +58,7 @@ export function CustomSuccessState({ requestId, price, categoryLabel, bodyLabel,
           </div>
         </div>
 
-        <Link href="/" className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-xl bg-foreground px-5 py-3 text-sm font-semibold text-background transition hover:opacity-90">
+        <Link href="/" className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-xl bg-foreground px-5 py-3 text-sm font-semibold text-background! transition hover:opacity-90">
           Back to home
         </Link>
       </div>

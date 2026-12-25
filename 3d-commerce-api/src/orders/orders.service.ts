@@ -332,6 +332,11 @@ export class OrdersService {
         } });
       }
       return this.findOneForTransaction(tx, order.id);
+    }, {
+      // Checkout makes dozens of sequential queries. With a remote database
+      // this can exceed Prisma's 5s default and fail the order with a 500.
+      maxWait: 10_000,
+      timeout: 30_000,
     }).catch(async (error: unknown) => {
       // The unique constraint is the final arbiter when two replicas race on
       // the same idempotency key. Return the committed order instead of
