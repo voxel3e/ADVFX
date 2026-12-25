@@ -12,7 +12,6 @@ import {
   Post,
   Query,
   UseGuards,
-  StreamableFile,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { CustomerAuthGuard } from '../auth/guards/customer-auth.guard';
@@ -255,16 +254,17 @@ export class ProductsController {
       }
 
       const stream = await this.storage.createReadStream(storageKey);
-      return new StreamableFile(stream, {
-        type: this.storage.getContentTypeForStorageKey(storageKey),
-      });
+      // With @Res() Nest ignores return values, so send through the reply.
+      return reply
+        .type(this.storage.getContentTypeForStorageKey(storageKey))
+        .send(stream);
     }
 
     const storageKey = media.url.replace(/^\/storage\//, '');
     const absolutePath = this.productsService.getMediaAbsolutePath(storageKey);
     const { createReadStream } = await import('node:fs');
     const stream = createReadStream(absolutePath);
-    return new StreamableFile(stream, { type: 'application/octet-stream' });
+    return reply.type('application/octet-stream').send(stream);
   }
 
   @UseGuards(AuthGuard, AdminGuard)

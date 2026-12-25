@@ -2,6 +2,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { IconArchive, IconBox, IconEdit, IconTrash, IconUpload, IconX } from "@tabler/icons-react";
 import { resolveMediaUrl } from "@/lib/media-url";
+import DownloadModelButton from "@/components/admin/DownloadModelButton";
 import { CATALOG_MODEL_ACCEPT, isCatalogConversionActive, type CatalogConversionJob } from "@/lib/conversion-upload";
 
 // A freshly uploaded image can briefly 404 while the API publishes it (or while a
@@ -118,7 +119,7 @@ export default function AdminProductCard({product:p,...props}:Props){const {cate
       <div className="mt-4 border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-[9px] uppercase tracking-[0.12em] text-muted">Assets</p><p className="mt-1 text-[10px] text-muted">{p.media?.filter(m=>m.type==="IMAGE").length||0} images · {p.media?.filter(m=>m.type==="MODEL_PREVIEW").length||0} model previews</p></div>
-          <button onClick={()=>void openAssets(p.id)} className="rounded-lg border border-border px-3 py-1.5 text-[10px] font-semibold">{assetProductId===p.id?"Close assets":"Manage photos & 3D"}</button>
+          <div className="flex flex-wrap items-center gap-2"><DownloadModelButton productId={p.id} slug={p.slug} mediaId={(p.media?.find(m=>m.type==="MODEL_PREVIEW"&&m.altText==="High-detail 3D model")??p.media?.find(m=>m.type==="MODEL_PREVIEW"))?.id}/><button onClick={()=>void openAssets(p.id)} className="rounded-lg border border-border px-3 py-1.5 text-[10px] font-semibold">{assetProductId===p.id?"Close assets":"Manage photos & 3D"}</button></div>
         </div>
         {assetProductId===p.id&&<div className="mt-4 rounded-xl border border-border bg-background/50 p-4">
           <div className="grid gap-4 lg:grid-cols-2">
