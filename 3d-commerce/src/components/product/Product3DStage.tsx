@@ -63,6 +63,11 @@ function prepareModelMaterials(model: THREE.Object3D): ModelTone {
   const flat = standard.filter((material) => !material.map && !material.vertexColors);
   if (!flat.length) return "mid";
 
+  // Multi-color models keep their authored colors. The tone adjustments below
+  // are only for models that are one color throughout.
+  const colors = new Set(standard.map((material) => material.color.getHexString()));
+  if (colors.size > 1 || flat.length !== standard.length) return "mid";
+
   const luminance =
     flat.reduce((sum, material) => {
       const { r, g, b } = material.color;
